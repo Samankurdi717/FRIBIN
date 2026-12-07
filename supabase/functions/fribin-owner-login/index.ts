@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
   if (body.action === "verify") {
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (!token) return reply({ owner: false }, 401);
+    if (!token) return reply({ owner: false });
 
     const userClient = createClient(url, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     const isOwner = !!profile && normalizePhone(profile.mobile) === ownerPhone;
-    return reply({ owner: isOwner }, isOwner ? 200 : 403);
+    return reply({ owner: isOwner });
   }
 
   if (body.action !== "login") return reply({ error: "کردار ناسراوە." }, 400);
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
   const enteredPhone = normalizePhone(body.phone);
   const password = String(body.password ?? "");
   if (!enteredPhone || enteredPhone !== ownerPhone || password.length < 6 || password.length > 128) {
-    return reply({ error: "ژمارەی مۆبایل یان پاسۆرد هەڵەیە." }, 401);
+    return reply({ error: "ژمارەی مۆبایل یان پاسۆرد هەڵەیە." });
   }
 
   const { data: profiles, error: profileError } = await admin
@@ -76,18 +76,18 @@ Deno.serve(async (req) => {
     .select("id,mobile")
     .limit(5000);
 
-  if (profileError) return reply({ error: "کێشەی پەیوەندی بە سێرڤەر هەیە." }, 500);
+  if (profileError) return reply({ error: "کێشەی پەیوەندی بە سێرڤەر هەیە." });
 
   const ownerProfiles = (profiles ?? []).filter(
     (profile) => normalizePhone(profile.mobile) === ownerPhone,
   );
   if (ownerProfiles.length !== 1) {
-    return reply({ error: "هەژماری خاوەن ئەپ بە دروستی نەدۆزرایەوە." }, 401);
+    return reply({ error: "هەژماری خاوەن ئەپ بە دروستی نەدۆزرایەوە." });
   }
 
   const { data: authData, error: userError } = await admin.auth.admin.getUserById(ownerProfiles[0].id);
   const email = authData?.user?.email;
-  if (userError || !email) return reply({ error: "هەژماری خاوەن ئەپ ئامادە نییە." }, 401);
+  if (userError || !email) return reply({ error: "هەژماری خاوەن ئەپ ئامادە نییە." });
 
   const authClient = createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
