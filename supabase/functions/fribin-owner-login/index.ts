@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     return reply({ error: "پاراستنی خاوەن ئەپ هێشتا لە سێرڤەر ڕێک نەخراوە." }, 503);
   }
 
-  let body: { action?: string; phone?: string; password?: string };
+  let body: { action?: string; phone?: string; password?: string; base64?: string; mimeType?: string };
   try {
     body = await req.json();
   } catch {
@@ -69,6 +69,46 @@ Deno.serve(async (req) => {
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     const valid = await isValidOwnerToken(token, panelPassword, ownerPhone);
     return reply({ owner: valid });
+  }
+
+  if (body.action === "upload_listing_image") {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
+    if (!(await isValidOwnerToken(token, panelPassword, ownerPhone))) {
+      return reply({ error: "دەسەڵاتی خاوەن ئەپ پشتڕاست نەکرایەوە." }, 401);
+    }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const mimeType = String(body.mimeType ?? "");
+    const base64 = String(body.base64 ?? "");
+    if (!supabaseUrl || !serviceKey) return reply({ error: "ڕێکخستنی Storage لە سێرڤەر تەواو نییە." }, 503);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType) || !base64 || base64.length > 5_600_000) {
+      return reply({ error: "وێنەکە دەبێت JPG، PNG یان WEBP بێت و قەبارەی گونجاوی هەبێت." }, 400);
+    }
+    try {
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      if (bytes.byteLength > 4 * 1024 * 1024) return reply({ error: "قەبارەی وێنەکە زۆرە. وێنەیەکی بچووکتر هەڵبژێرە." }, 400);
+      const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" };
+      const bucketResponse = await fetch(`${supabaseUrl}/storage/v1/bucket`, {
+        method: "POST", headers,
+        body: JSON.stringify({ id: "fribin-listing-images", name: "fribin-listing-images", public: true, file_size_limit: 4194304, allowed_mime_types: ["image/jpeg", "image/png", "image/webp"] }),
+      });
+      if (!bucketResponse.ok && bucketResponse.status !== 409) {
+        const detail = await bucketResponse.text();
+        if (!detail.toLowerCase().includes("already exists")) throw new Error("دروستکردنی شوێنی وێنەکان سەرکەوتوو نەبوو.");
+      }
+      const ext = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+      const objectPath = `${crypto.randomUUID()}.${ext}`;
+      const uploadResponse = await fetch(`${supabaseUrl}/storage/v1/object/fribin-listing-images/${objectPath}`, {
+        method: "POST",
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": mimeType, "x-upsert": "false" },
+        body: bytes,
+      });
+      if (!uploadResponse.ok) throw new Error("بارکردنی وێنە سەرکەوتوو نەبوو.");
+      return reply({ ok: true, imageUrl: `${supabaseUrl}/storage/v1/object/public/fribin-listing-images/${objectPath}` });
+    } catch (error) {
+      return reply({ error: error instanceof Error ? error.message : "بارکردنی وێنە سەرکەوتوو نەبوو." }, 500);
+    }
   }
 
   if (body.action !== "login") return reply({ error: "کردار ناسراوە." }, 400);
