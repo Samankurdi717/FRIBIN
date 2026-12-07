@@ -1,0 +1,2 @@
+[functions.fribin-owner-login]
+verify_jwt = false
