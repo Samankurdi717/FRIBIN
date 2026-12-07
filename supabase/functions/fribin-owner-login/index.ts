@@ -31,7 +31,7 @@ async function tokenKey(secret: string) {
   return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 async function makeOwnerToken(phone: string, secret: string): Promise<string> {
-  const payload = base64url(encoder.encode(JSON.stringify({ phone, exp: Date.now() + 8 * 60 * 60 * 1000 })));
+  const payload = base64url(encoder.encode(JSON.stringify({ phone, exp: Date.now() + 30 * 24 * 60 * 60 * 1000 })));
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await tokenKey(secret), encoder.encode(payload)));
   return payload + "." + base64url(signature);
 }
