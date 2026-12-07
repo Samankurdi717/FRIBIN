@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
 
   if (body.action === "upload_listing_image") {
     const authHeader = req.headers.get("Authorization") ?? "";
-    const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!(await isValidOwnerToken(token, panelPassword, ownerPhone))) {
       return reply({ error: "دەسەڵاتی خاوەن ئەپ پشتڕاست نەکرایەوە." }, 401);
     }
