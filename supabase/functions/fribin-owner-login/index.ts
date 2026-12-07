@@ -12,7 +12,7 @@ function reply(body: Record<string, unknown>, status = 200) {
 }
 
 function normalizePhone(value: unknown): string {
-  let digits = String(value ?? "").replace(/\\D/g, "");
+  let digits = String(value ?? "").replace(/\D/g, "");
   if (digits.startsWith("964")) digits = digits.slice(3);
   if (digits.startsWith("0")) digits = digits.slice(1);
   return digits.slice(-10);
@@ -22,7 +22,7 @@ const encoder = new TextEncoder();
 function base64url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function fromBase64url(value: string): Uint8Array {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
 
   if (body.action === "verify") {
     const authHeader = req.headers.get("Authorization") ?? "";
-    const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     const valid = await isValidOwnerToken(token, panelPassword, ownerPhone);
     return reply({ owner: valid });
   }
